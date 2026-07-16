@@ -11,7 +11,10 @@ services:
       # Dev-only credentials for local machines; production uses managed secrets.
       POSTGRES_PASSWORD: exportapp_dev
     ports:
-      - "5432:5432"
+      # Host port 5433: 5432 is occupied on some dev machines by other
+      # PostgreSQL instances. Keep in sync with the DB_URL default in
+      # backend/src/main/resources/application.yaml.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

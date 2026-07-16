@@ -1,6 +1,8 @@
-import { Boxes, Database, ServerCog } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Boxes, Database, ServerCog } from "lucide-react";
 import { FadeIn } from "@/components/motion/primitives";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -39,6 +41,15 @@ export default function Home() {
           stone — fabricators buy at source, serving fabricators deliver the
           final mile.
         </p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+          <Button render={<Link href="/register" />}>
+            Register your company
+            <ArrowRight data-icon="inline-end" />
+          </Button>
+          <Button variant="outline" render={<Link href="/login" />}>
+            Sign in
+          </Button>
+        </div>
       </FadeIn>
 
       <div className="grid w-full max-w-3xl gap-4 sm:grid-cols-3">

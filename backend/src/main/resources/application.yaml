@@ -9,7 +9,7 @@ spring:
       enabled: true
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/exportapp}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/exportapp}
     username: ${DB_USERNAME:exportapp}
     password: ${DB_PASSWORD:exportapp_dev}
     hikari:
@@ -59,3 +59,18 @@ springdoc:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  bootstrap:
+    # First EXPORTER (platform) organization + admin, created at startup when
+    # absent — EXPORTER cannot be self-registered. Dev defaults; production
+    # MUST override BOOTSTRAP_ADMIN_PASSWORD.
+    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:admin@exportapp.local}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:exportapp-admin-dev-1}
+    organization-name: ${BOOTSTRAP_ORG_NAME:ExportApp Platform}
+  security:
+    jwt:
+      # HMAC-SHA256 signing key, base64-encoded, must decode to >= 32 bytes.
+      # The inline value is a dev-only default; production MUST set JWT_SECRET.
+      secret: ${JWT_SECRET:fI8CcpBtPuZrVcRyQbhGTNowtOuXGjQSgYoL1M9z0B9wKk1dG7vvuMhVXJ9qzm0v}
+      # Access-token lifetime (ISO-8601 duration). Refresh-token rotation is a
+      # planned hardening step; until then this bounds session length.
+      ttl: ${JWT_TTL:PT8H}

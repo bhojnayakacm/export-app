@@ -24,7 +24,7 @@ designing any feature. "ExportApp" is a working title.
 ```
 frontend/   Next.js app (src/app routes, src/components, src/lib)
 backend/    Spring Boot API (com.exportapp.api.{catalog,identity,orders,partners,ledger,logistics,common,config})
-infra/      docker-compose.yml → PostgreSQL 17 on :5432 (db/user exportapp, dev password exportapp_dev)
+infra/      docker-compose.yml → PostgreSQL 17 on host port :5433 (db/user exportapp, dev password exportapp_dev)
 docs/       architecture.md — business model & domain reference
 ```
 
@@ -39,11 +39,61 @@ docs/       architecture.md — business model & domain reference
 | Frontend verify             | `npm run lint && npm run typecheck && npm run build`                 |
 | Format                      | `npm run format` (Prettier + Tailwind class sorting)                 |
 | Regenerate API types        | `npm run gen:api` (backend must be running) → `src/lib/api-types.gen.ts` |
+| Seed demo catalog + orgs    | `node infra/seed-dev-catalog.mjs` (backend running; idempotent)      |
 | API docs (dev only)         | http://localhost:8080/swagger-ui.html                                |
 
 Env vars (defaults suit local dev): backend `DB_URL`, `DB_USERNAME`,
-`DB_PASSWORD`, `DB_POOL_SIZE`, `SERVER_PORT`, `CORS_ALLOWED_ORIGINS`; frontend
-`NEXT_PUBLIC_API_BASE_URL` (see `frontend/.env.example`).
+`DB_PASSWORD`, `DB_POOL_SIZE`, `SERVER_PORT`, `CORS_ALLOWED_ORIGINS`,
+`JWT_SECRET` (base64, ≥ 32 bytes — dev default inline, prod MUST override),
+`JWT_TTL`; frontend `NEXT_PUBLIC_API_BASE_URL` (see `frontend/.env.example`).
+
+## Auth & tenancy (implemented)
+
+- B2B multi-tenant: `organizations` (type EXPORTER / STANDARD_FABRICATOR /
+  DELIVERY_PARTNER; status PENDING → APPROVED/REJECTED) → `users` (role
+  ORG_ADMIN / PURCHASING_AGENT). Details: `docs/architecture.md` §2/§7.
+- Stateless HS256 JWT (Spring OAuth2 resource server). Claims `uid`, `org`,
+  `role`, `org_type` are the ONLY source of tenant identity — every business
+  query must filter by the token's `org` (`AuthenticatedPrincipal.from(jwt)`),
+  never by a client-sent organization id. Authorities: `ROLE_*`, `ORG_TYPE_*`.
+- Frontend: server actions (`src/features/auth/actions.ts`) call the API and
+  store the JWT in the HTTP-only cookie `exportapp_session`; read it with
+  `getSession()` (`src/lib/session.ts`, server-only) and forward as Bearer.
+  Never expose the token to client JS, never store it in localStorage.
+- Public API surface: register-company, login, ping, health, docs. Everything
+  else is 401 by default.
+- **Bootstrap:** the EXPORTER org + first admin are created at startup when
+  absent (`IdentityBootstrap`; `app.bootstrap.*`). Dev credentials:
+  `admin@exportapp.local` / `exportapp-admin-dev-1` — production must set
+  `BOOTSTRAP_ADMIN_PASSWORD`. Admin endpoints (`/api/v1/admin/**`) require the
+  `ORG_TYPE_EXPORTER` authority via `@PreAuthorize`.
+
+## Catalog & pricing (implemented — schema reasoning)
+
+- **Variants are rigid typed columns, NOT EAV/JSONB** (deliberate creative-
+  liberty decision): width/height/thickness/finish/price are the universal,
+  filterable axes of slab commerce; typed columns give CHECK constraints,
+  indexed price queries and the no-drift unit guarantee. If a category ever
+  needs exotic attributes, add a nullable `attributes jsonb` column
+  *additively* — never rebuild as EAV.
+- **Units can't drift by construction:** millimetres are canonical;
+  `width_inches`/`height_inches` are PostgreSQL GENERATED columns
+  (`round(mm / 25.4, 2)`), and the API derives inches in Java with identical
+  rounding (`ProductVariant.toInches`, HALF_UP). Never store or accept inches.
+- **Money = integer minor units (cents) + ISO-4217 code** (`base_price_cents
+  bigint` + `currency varchar(3)`). Never floats, never decimals for storage.
+- **Price visibility rule:** every authenticated user can browse; `price`/
+  `fromPrice` are serialized ONLY when the caller's org is APPROVED — checked
+  against the DB per request (not the token) so approval works without
+  re-login; exporter staff always see prices. Responses carry `pricingVisible`
+  and the frontend shows the "Pending approval for pricing" badge — stripping
+  happens server-side, never in the client.
+- `categories.coordinator_email` is internal order-routing data: exposed on
+  `/admin` DTOs only, never on buyer-facing responses (test-enforced).
+- Product images: `next/image` with `picsum.photos` allowed in
+  `next.config.ts` as a dev-only placeholder host until the S3 bucket exists;
+  products without an image render the deterministic `StonePlaceholder`
+  gradient.
 
 ## UI/UX performance boundaries — STRICT, non-negotiable
 
@@ -97,9 +147,15 @@ violations as build-breaking, not stylistic.
 
 ## Frontend conventions
 
-- Feature code in `src/features/<domain>/` (components/hooks/api per feature);
-  shared primitives in `src/components/`; shadcn components in
-  `src/components/ui` are owned code — edit deliberately, keep tokens intact.
+- Feature code in `src/features/<domain>/` (components/hooks/api per feature —
+  `features/auth` is the reference implementation); shared primitives in
+  `src/components/`; shadcn components in `src/components/ui` are owned code —
+  edit deliberately, keep tokens intact. Base UI primitives compose via the
+  `render` prop (`<Button render={<Link …/>}>`), not Radix's `asChild`.
+- Forms: react-hook-form + `zodResolver`, schemas in `features/<domain>/schemas.ts`
+  shared by the client form and the server action (server always re-validates).
+  The `react-hooks/incompatible-library` lint warning on RHF components is
+  expected: the React Compiler skips them, nothing to fix.
 - `frontend/AGENTS.md` warns: Next 16 differs from training data — check
   `node_modules/next/dist/docs/` before using unfamiliar APIs.
 - Never hand-write API response types; regenerate with `npm run gen:api`.
