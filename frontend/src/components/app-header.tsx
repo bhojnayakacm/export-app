@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { logout } from "@/features/auth/actions";
 import type { MeResponse } from "@/features/auth/queries";
+import { CartButton } from "@/features/cart/components/cart-sheet";
 import { NavLinks, type NavItem } from "@/components/nav-links";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function AppHeader({
           <NavLinks items={items} />
         </div>
         <div className="flex items-center gap-3">
+          {!isExporter && <CartButton />}
           <span className="text-muted-foreground hidden text-sm sm:inline">
             {me.user?.firstName} {me.user?.lastName}
           </span>

@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { useCart } from "@/features/cart/cart-context";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -39,6 +43,28 @@ export function VariantSheet({
   product,
   detail,
 }: VariantSheetProps) {
+  const cart = useCart();
+
+  const addToCart = (variant: VariantResponse) => {
+    if (!variant.id || !product?.id || !variant.price) {
+      return;
+    }
+    const result = cart.add({
+      variantId: variant.id,
+      productId: product.id,
+      productName: product.name ?? "Product",
+      specLabel: `${variant.widthMm} × ${variant.heightMm} mm · ${variant.thicknessMm} mm · ${titleCaseEnum(variant.finish)}`,
+      priceCents: variant.price.amountCents ?? 0,
+      currency: variant.price.currency ?? "USD",
+      quantity: 1,
+    });
+    if (result.ok) {
+      toast.success(`${product.name} added to cart`);
+    } else {
+      toast.error(result.reason);
+    }
+  };
+
   const thicknessGroups = useMemo(() => {
     const groups = new Map<number, VariantResponse[]>();
     for (const variant of detail?.variants ?? []) {
@@ -106,11 +132,21 @@ export function VariantSheet({
                           </TableCell>
                           <TableCell className="text-right">
                             {variant.price ? (
-                              <span className="font-medium tabular-nums">
-                                {formatCents(
-                                  variant.price.amountCents,
-                                  variant.price.currency,
-                                )}
+                              <span className="inline-flex items-center justify-end gap-2">
+                                <span className="font-medium tabular-nums">
+                                  {formatCents(
+                                    variant.price.amountCents,
+                                    variant.price.currency,
+                                  )}
+                                </span>
+                                <Button
+                                  size="icon-sm"
+                                  variant="outline"
+                                  aria-label={`Add ${product?.name} ${variant.widthMm} × ${variant.heightMm} mm to cart`}
+                                  onClick={() => addToCart(variant)}
+                                >
+                                  <Plus />
+                                </Button>
                               </span>
                             ) : (
                               <Badge variant="secondary">

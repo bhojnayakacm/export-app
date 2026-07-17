@@ -59,6 +59,10 @@ springdoc:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  orders:
+    # Baseline serving-fabricator margin credited to the LC ledger per order.
+    # Persisted onto every ledger entry, so changing it never rewrites history.
+    partner-margin-rate-percent: ${PARTNER_MARGIN_RATE:15.00}
   bootstrap:
     # First EXPORTER (platform) organization + admin, created at startup when
     # absent — EXPORTER cannot be self-registered. Dev defaults; production

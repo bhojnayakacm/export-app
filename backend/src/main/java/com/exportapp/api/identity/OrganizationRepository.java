@@ -13,4 +13,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 
 	List<Organization> findTop500ByStatusOrderByCreatedAtAsc(OrganizationStatus status);
 
+	List<Organization> findTop500ByTypeAndStatusOrderByNameAsc(OrganizationType type,
+			OrganizationStatus status);
+
 }

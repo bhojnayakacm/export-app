@@ -128,6 +128,33 @@ violations as build-breaking, not stylistic.
 12. **Design tokens only:** colors/radii come from the CSS variables in
     `globals.css` — no hardcoded hex values in components.
 
+## Ordering & LC ledger (implemented — executive call)
+
+- **Margin is persisted at order time, NOT derived on reads** (deliberate
+  creative-liberty decision): the LC ledger is a financial audit trail, and an
+  entry must record what was true when it happened. Every row persists the
+  margin amount AND the rate in force (`margin_rate_percent`;
+  `app.orders.partner-margin-rate-percent`, env `PARTNER_MARGIN_RATE`, default
+  15.00) — changing the configured rate never rewrites history. Rounding:
+  half-up on cents.
+- **Rows are immutable:** `LcLedgerEntry` has no update methods and no
+  updated_at; corrections are compensating entries, never UPDATEs/DELETEs.
+- **`balance_snapshot_cents` is denormalized-but-immutable:** each row carries
+  the running balance; appends are serialized per partner with a PostgreSQL
+  advisory lock (`pg_advisory_xact_lock`, single-bigint key = namespace 4201
+  in the high 32 bits — the two-arg form is int4-only). Ledger postings run
+  with `Propagation.MANDATORY`, so order + posting commit or roll back as one.
+- **Order items are historical documents:** price + full specs (mm, derived
+  inches, finish, product/category names, variant public id) frozen as JSONB
+  at placement. Variants with order history cannot be hard-deleted (FK 409 —
+  intentional).
+- **Placement rules (service-enforced, test-covered):** buyer org APPROVED and
+  not the exporter; partner must be an APPROVED `DELIVERY_PARTNER` and never
+  the buyer itself; one currency per order; duplicate variant lines merge.
+- **Frontend cart** is client-side localStorage (`exportapp.cart.v1`) with
+  indicative prices only — the backend re-snapshots authoritative prices at
+  checkout. Orders go through the `placeOrder` server action.
+
 ## Backend conventions
 
 - **Modular monolith:** modules may depend on `common`, never on each other's

@@ -103,4 +103,14 @@ for (const f of fabricators) {
   }));
 }
 
-console.log(`Seed done. Products created this run: ${created}. Categories: ${list.length}. Pending orgs ensured: ${fabricators.length}.`);
+// Approve the demo buyer and one delivery partner so checkout works instantly;
+// Atlas stays PENDING so the Approvals tab has work to show.
+const queue = ok(await req("/api/v1/admin/organizations?status=PENDING", { token }), false).json;
+for (const org of queue) {
+  if (["TAX-COASTAL-001", "TAX-MERIDIAN-002"].includes(org.taxNumber)) {
+    ok(await req(`/api/v1/admin/organizations/${org.id}/approve`, { method: "POST", token }));
+    console.log(`Approved ${org.name}`);
+  }
+}
+
+console.log(`Seed done. Products created this run: ${created}. Categories: ${list.length}. Demo orgs ensured: ${fabricators.length}.`);

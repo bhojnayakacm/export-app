@@ -108,8 +108,15 @@ into a service cheap.
 - **Pricing:** prices resolve through **price lists** (base list + per-partner /
   per-customer overrides), enabling the "custom pricing" requirement without
   per-row special cases.
-- **LC ledger:** immutable double-entry postings; a balance is `SUM(postings)`,
-  never a mutable column. Corrections are reversing entries.
+- **LC ledger (implemented):** immutable, append-only postings — no updates,
+  no deletes, corrections are reversing entries. Each row persists the margin
+  amount, the rate in force at write time, and a running
+  `balance_snapshot_cents` (denormalized but immutable; appends are serialized
+  per partner via a transaction-scoped advisory lock). Ledger postings commit
+  atomically with the order that caused them.
+- **Order snapshots (implemented):** order items freeze price and full specs
+  (mm + derived inches + finish + names) as JSONB at placement; the partner's
+  name is snapshotted onto the order row.
 - **Schema:** owned by Flyway (`V<N>__description.sql`), snake_case names,
   `timestamptz` in UTC. Natural keys (e-mail, tax number) are normalized at
   write time in the service layer (lower/trim) rather than using `citext`, to

@@ -16,6 +16,15 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 	boolean existsByProductIdAndWidthMmAndHeightMmAndThicknessMmAndFinish(Long productId, int widthMm,
 			int heightMm, int thicknessMm, Finish finish);
 
+	/** Order-eligible variants: product (and its category) fetched, active products only. */
+	@Query("""
+			select v from ProductVariant v
+			join fetch v.product p
+			join fetch p.category
+			where v.publicId in :publicIds and p.active = true
+			""")
+	List<ProductVariant> findAllOrderableByPublicIds(Collection<UUID> publicIds);
+
 	/** Per-product variant count and lowest price, for lean catalog list cards. */
 	@Query("""
 			select v.product.id as productId, count(v) as variantCount,

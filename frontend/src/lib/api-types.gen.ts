@@ -58,6 +58,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My organization's most recent orders */
+        get: operations["myOrders"];
+        put?: never;
+        /** Place an order: snapshots items and records the partner's LC margin atomically */
+        post: operations["placeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register-company": {
         parameters: {
             query?: never;
@@ -187,6 +205,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List approved delivery partners (excluding the caller's organization) */
+        get: operations["partners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order detail with snapshotted line items */
+        get: operations["orderDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -353,6 +405,54 @@ export interface components {
             description?: string;
             coordinatorEmail?: string;
         };
+        OrderLine: {
+            /** Format: uuid */
+            variantId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        PlaceOrderRequest: {
+            /** Format: uuid */
+            deliveryPartnerId: string;
+            items: components["schemas"]["OrderLine"][];
+        };
+        OrderItemResponse: {
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: int64 */
+            snapshotPriceCents?: number;
+            /** Format: int64 */
+            lineTotalCents?: number;
+            specs?: components["schemas"]["SnapshotSpecs"];
+        };
+        OrderResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED";
+            deliveryPartnerName?: string;
+            currency?: string;
+            /** Format: int64 */
+            totalCents?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            items?: components["schemas"]["OrderItemResponse"][];
+        };
+        SnapshotSpecs: {
+            variantId?: string;
+            productName?: string;
+            categoryName?: string;
+            /** Format: int32 */
+            widthMm?: number;
+            /** Format: int32 */
+            heightMm?: number;
+            widthInches?: number;
+            heightInches?: number;
+            /** Format: int32 */
+            thicknessMm?: number;
+            finish?: string;
+            currency?: string;
+        };
         AdminUserDetails: {
             /** Format: email */
             email: string;
@@ -426,6 +526,23 @@ export interface components {
             service?: string;
             /** Format: date-time */
             timestamp?: string;
+        };
+        PartnerResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        OrderSummaryResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED";
+            deliveryPartnerName?: string;
+            currency?: string;
+            /** Format: int64 */
+            totalCents?: number;
+            /** Format: date-time */
+            createdAt?: string;
         };
         ProductListResponse: {
             items?: components["schemas"]["ProductSummary"][];
@@ -600,6 +717,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    myOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderSummaryResponse"][];
+                };
+            };
+        };
+    };
+    placeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderResponse"];
+                };
             };
         };
     };
@@ -829,6 +990,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PongResponse"];
+                };
+            };
+        };
+    };
+    partners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartnerResponse"][];
+                };
+            };
+        };
+    };
+    orderDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderResponse"];
                 };
             };
         };
