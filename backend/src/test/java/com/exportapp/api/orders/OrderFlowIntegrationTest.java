@@ -90,7 +90,7 @@ class OrderFlowIntegrationTest {
 		assertThat(entries).hasSize(1);
 		LcLedgerEntry entry = entries.getFirst();
 		assertThat(entry.getEntryType()).isEqualTo(LedgerEntryType.CREDIT);
-		assertThat(entry.getMarginAmountCents()).isEqualTo(19875);
+		assertThat(entry.getAmountCents()).isEqualTo(19875);
 		assertThat(entry.getBalanceSnapshotCents()).isEqualTo(19875);
 		assertThat(entry.getMarginRatePercent()).isEqualByComparingTo("15.00");
 		assertThat(entry.getCurrency()).isEqualTo("USD");
@@ -115,9 +115,9 @@ class OrderFlowIntegrationTest {
 		List<LcLedgerEntry> entries = ledgerRepository
 				.findAllByDeliveryPartnerIdOrderByIdAsc(internalOrganizationId(partner.organizationId));
 		assertThat(entries).hasSize(2);
-		assertThat(entries.get(0).getMarginAmountCents()).isEqualTo(13500);
+		assertThat(entries.get(0).getAmountCents()).isEqualTo(13500);
 		assertThat(entries.get(0).getBalanceSnapshotCents()).isEqualTo(13500);
-		assertThat(entries.get(1).getMarginAmountCents()).isEqualTo(5);
+		assertThat(entries.get(1).getAmountCents()).isEqualTo(5);
 		assertThat(entries.get(1).getBalanceSnapshotCents()).isEqualTo(13505);
 	}
 

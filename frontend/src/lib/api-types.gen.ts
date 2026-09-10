@@ -144,6 +144,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ledgers/{partnerId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an offline LC payment received from a partner (capped at the outstanding balance) */
+        post: operations["settle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/catalog/products": {
         parameters: {
             query?: never;
@@ -197,6 +214,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/orders/{publicId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Transition an order (accept → IN_TRANSIT, DELIVERED, or REJECTED_BY_PARTNER with automatic margin reversal) */
+        patch: operations["updateStatus"];
+        trace?: never;
+    };
     "/api/v1/ping": {
         parameters: {
             query?: never;
@@ -222,6 +256,40 @@ export interface paths {
         };
         /** List approved delivery partners (excluding the caller's organization) */
         get: operations["partners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders assigned to my organization, newest first */
+        get: operations["assignedOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current LC balance with the newest-first statement */
+        get: operations["statement"];
         put?: never;
         post?: never;
         delete?: never;
@@ -332,6 +400,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ledgers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All delivery partners with their outstanding LC balances */
+        get: operations["partnerBalances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -429,7 +514,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             /** @enum {string} */
-            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED";
+            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED" | "REJECTED_BY_PARTNER";
             deliveryPartnerName?: string;
             currency?: string;
             /** Format: int64 */
@@ -521,6 +606,47 @@ export interface components {
             /** Format: date-time */
             registeredAt?: string;
         };
+        SettlementRequest: {
+            /** Format: int64 */
+            amountCents: number;
+            referenceNote: string;
+        };
+        LedgerEntryResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            entryType?: "CREDIT" | "DEBIT";
+            /** @enum {string} */
+            entryKind?: "MARGIN_CREDIT" | "MARGIN_REVERSAL" | "SETTLEMENT";
+            currency?: string;
+            /** Format: int64 */
+            amountCents?: number;
+            /** Format: int64 */
+            balanceSnapshotCents?: number;
+            marginRatePercent?: number;
+            description?: string;
+            referenceNote?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        UpdateOrderStatusRequest: {
+            /** @enum {string} */
+            status: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED" | "REJECTED_BY_PARTNER";
+        };
+        PartnerOrderSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED" | "REJECTED_BY_PARTNER";
+            buyerName?: string;
+            currency?: string;
+            /** Format: int64 */
+            totalCents?: number;
+            /** Format: int64 */
+            itemCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
         PongResponse: {
             status?: string;
             service?: string;
@@ -532,11 +658,17 @@ export interface components {
             id?: string;
             name?: string;
         };
+        PartnerLedgerResponse: {
+            /** Format: int64 */
+            balanceCents?: number;
+            currency?: string;
+            entries?: components["schemas"]["LedgerEntryResponse"][];
+        };
         OrderSummaryResponse: {
             /** Format: uuid */
             id?: string;
             /** @enum {string} */
-            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED";
+            status?: "PENDING_PARTNER_APPROVAL" | "IN_TRANSIT" | "DELIVERED" | "REJECTED_BY_PARTNER";
             deliveryPartnerName?: string;
             currency?: string;
             /** Format: int64 */
@@ -572,6 +704,18 @@ export interface components {
         MeResponse: {
             user?: components["schemas"]["UserSummary"];
             organization?: components["schemas"]["OrganizationSummary"];
+        };
+        PartnerBalanceResponse: {
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            /** @enum {string} */
+            partnerStatus?: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: int64 */
+            balanceCents?: number;
+            currency?: string;
+            /** Format: date-time */
+            lastEntryAt?: string;
         };
     };
     responses: never;
@@ -856,6 +1000,32 @@ export interface operations {
             };
         };
     };
+    settle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LedgerEntryResponse"];
+                };
+            };
+        };
+    };
     listProducts: {
         parameters: {
             query?: {
@@ -974,6 +1144,32 @@ export interface operations {
             };
         };
     };
+    updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrderStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartnerOrderSummary"];
+                };
+            };
+        };
+    };
     ping: {
         parameters: {
             query?: never;
@@ -1010,6 +1206,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PartnerResponse"][];
+                };
+            };
+        };
+    };
+    assignedOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartnerOrderSummary"][];
+                };
+            };
+        };
+    };
+    statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartnerLedgerResponse"];
                 };
             };
         };
@@ -1140,6 +1376,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrganizationAdminItem"][];
+                };
+            };
+        };
+    };
+    partnerBalances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PartnerBalanceResponse"][];
                 };
             };
         };

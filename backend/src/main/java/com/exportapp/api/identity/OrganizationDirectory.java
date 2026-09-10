@@ -1,8 +1,11 @@
 package com.exportapp.api.identity;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,10 @@ public class OrganizationDirectory {
 
 	/** Immutable cross-module reference to a delivery-partner organization. */
 	public record PartnerRef(long id, UUID publicId, String name) {
+	}
+
+	/** Partner reference including vetting status, for admin finance views. */
+	public record PartnerAccountRef(long id, UUID publicId, String name, OrganizationStatus status) {
 	}
 
 	private final OrganizationRepository organizationRepository;
@@ -54,6 +61,31 @@ public class OrganizationDirectory {
 				.filter(organization -> organization.getId() != excludeOrganizationId)
 				.map(OrganizationDirectory::toPartnerRef)
 				.toList();
+	}
+
+	/** The partner iff it exists and is a DELIVERY_PARTNER — any vetting status. */
+	@Transactional(readOnly = true)
+	public Optional<PartnerRef> findDeliveryPartner(UUID publicId) {
+		return organizationRepository.findByPublicId(publicId)
+				.filter(organization -> organization.getType() == OrganizationType.DELIVERY_PARTNER)
+				.map(OrganizationDirectory::toPartnerRef);
+	}
+
+	/** All delivery partners regardless of status, for admin finance views. */
+	@Transactional(readOnly = true)
+	public List<PartnerAccountRef> deliveryPartners() {
+		return organizationRepository.findTop500ByTypeOrderByNameAsc(OrganizationType.DELIVERY_PARTNER)
+				.stream()
+				.map(organization -> new PartnerAccountRef(organization.getId(),
+						organization.getPublicId(), organization.getName(), organization.getStatus()))
+				.toList();
+	}
+
+	/** Display names for a set of organizations (e.g. buyers on partner orders). */
+	@Transactional(readOnly = true)
+	public Map<Long, String> organizationNames(Collection<Long> organizationIds) {
+		return organizationRepository.findAllById(organizationIds).stream()
+				.collect(Collectors.toMap(Organization::getId, Organization::getName));
 	}
 
 	private static PartnerRef toPartnerRef(Organization organization) {

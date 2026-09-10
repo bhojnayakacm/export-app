@@ -35,3 +35,44 @@ export async function approveOrganization(organizationId: string) {
 export async function rejectOrganization(organizationId: string) {
   return decide(organizationId, "reject");
 }
+
+type LedgerEntryResponse = components["schemas"]["LedgerEntryResponse"];
+
+export type SettlementResult =
+  | { status: "success"; entry: LedgerEntryResponse }
+  | { status: "error"; message: string };
+
+export async function settlePartnerLedger(
+  partnerId: string,
+  amountCents: number,
+  referenceNote: string,
+): Promise<SettlementResult> {
+  if (
+    !Number.isInteger(amountCents) ||
+    amountCents <= 0 ||
+    !referenceNote.trim()
+  ) {
+    return {
+      status: "error",
+      message: "Enter a positive amount and a reference.",
+    };
+  }
+  try {
+    const entry = await apiAuthed<LedgerEntryResponse>(
+      `/api/v1/admin/ledgers/${partnerId}/settle`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          amountCents,
+          referenceNote: referenceNote.trim(),
+        }),
+      },
+    );
+    return { status: "success", entry };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { status: "error", message: error.message };
+    }
+    return { status: "error", message: "Settlement failed. Please try again." };
+  }
+}

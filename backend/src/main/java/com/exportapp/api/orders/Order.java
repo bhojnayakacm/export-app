@@ -1,5 +1,6 @@
 package com.exportapp.api.orders;
 
+import com.exportapp.api.common.error.InvalidStateException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -78,6 +79,30 @@ public class Order {
 		this.status = OrderStatus.PENDING_PARTNER_APPROVAL;
 		this.currency = currency;
 		this.totalCents = 0;
+	}
+
+	/** Partner accepts the order and starts the final-mile leg. */
+	public void markInTransit() {
+		requireStatus(OrderStatus.PENDING_PARTNER_APPROVAL, "accepted");
+		this.status = OrderStatus.IN_TRANSIT;
+	}
+
+	public void markDelivered() {
+		requireStatus(OrderStatus.IN_TRANSIT, "marked delivered");
+		this.status = OrderStatus.DELIVERED;
+	}
+
+	/** Only pending orders can be rejected — the margin reversal keys off this. */
+	public void rejectByPartner() {
+		requireStatus(OrderStatus.PENDING_PARTNER_APPROVAL, "rejected");
+		this.status = OrderStatus.REJECTED_BY_PARTNER;
+	}
+
+	private void requireStatus(OrderStatus expected, String action) {
+		if (status != expected) {
+			throw new InvalidStateException(
+					"Order cannot be " + action + " while in status " + status + ".");
+		}
 	}
 
 	/** Adds a snapshotted line and keeps the order total consistent. */

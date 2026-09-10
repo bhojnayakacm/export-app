@@ -9,16 +9,26 @@ import { ORG_TYPE_LABELS } from "@/lib/format";
 
 export function AppHeader({
   me,
-  isExporter,
+  organizationType,
 }: {
   me: MeResponse;
-  isExporter: boolean;
+  organizationType: string;
 }) {
+  const isExporter = organizationType === "EXPORTER";
   const items: NavItem[] = [
     { href: "/dashboard", label: "Overview" },
     { href: "/catalog", label: "Catalog" },
+    ...(organizationType === "DELIVERY_PARTNER"
+      ? [
+          { href: "/dashboard/orders", label: "Orders" },
+          { href: "/dashboard/statement", label: "LC Statement" },
+        ]
+      : []),
     ...(isExporter
-      ? [{ href: "/dashboard/approvals", label: "Approvals" }]
+      ? [
+          { href: "/dashboard/approvals", label: "Approvals" },
+          { href: "/dashboard/finances", label: "Finances" },
+        ]
       : []),
   ];
 

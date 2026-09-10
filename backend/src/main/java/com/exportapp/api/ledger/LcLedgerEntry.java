@@ -14,10 +14,11 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * One immutable Letter-of-Credit ledger posting. Every column is
- * insert-only — this entity has no update methods and no updated_at by
- * design: corrections are compensating entries, never edits. The persisted
- * rate makes each row self-auditing even if the configured rate changes later.
+ * One immutable Letter-of-Credit ledger posting. Insert-only by design: no
+ * update methods, no updated_at — corrections are compensating entries
+ * ({@code reversalOfId} links them; its UNIQUE constraint makes
+ * double-reversal impossible). Amounts are absolute values; direction comes
+ * from {@link LedgerEntryType}, semantics from {@link LedgerEntryKind}.
  */
 @Entity
 @Table(name = "lc_ledgers")
@@ -40,20 +41,30 @@ public class LcLedgerEntry {
 	@Column(name = "entry_type", nullable = false, updatable = false, length = 16)
 	private LedgerEntryType entryType;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "entry_kind", nullable = false, updatable = false, length = 32)
+	private LedgerEntryKind entryKind;
+
 	@Column(nullable = false, updatable = false, length = 3)
 	private String currency;
 
 	@Column(name = "margin_rate_percent", updatable = false, precision = 5, scale = 2)
 	private BigDecimal marginRatePercent;
 
-	@Column(name = "margin_amount_cents", nullable = false, updatable = false)
-	private long marginAmountCents;
+	@Column(name = "amount_cents", nullable = false, updatable = false)
+	private long amountCents;
 
 	@Column(name = "balance_snapshot_cents", nullable = false, updatable = false)
 	private long balanceSnapshotCents;
 
 	@Column(nullable = false, updatable = false, length = 255)
 	private String description;
+
+	@Column(name = "reference_note", updatable = false, length = 120)
+	private String referenceNote;
+
+	@Column(name = "reversal_of_id", updatable = false)
+	private Long reversalOfId;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -62,18 +73,43 @@ public class LcLedgerEntry {
 	protected LcLedgerEntry() {
 	}
 
-	LcLedgerEntry(long deliveryPartnerId, Long orderId, LedgerEntryType entryType, String currency,
-			BigDecimal marginRatePercent, long marginAmountCents, long balanceSnapshotCents,
-			String description) {
+	private LcLedgerEntry(long deliveryPartnerId, Long orderId, LedgerEntryType entryType,
+			LedgerEntryKind entryKind, String currency, BigDecimal marginRatePercent, long amountCents,
+			long balanceSnapshotCents, String description, String referenceNote, Long reversalOfId) {
 		this.publicId = UUID.randomUUID();
 		this.deliveryPartnerId = deliveryPartnerId;
 		this.orderId = orderId;
 		this.entryType = entryType;
+		this.entryKind = entryKind;
 		this.currency = currency;
 		this.marginRatePercent = marginRatePercent;
-		this.marginAmountCents = marginAmountCents;
+		this.amountCents = amountCents;
 		this.balanceSnapshotCents = balanceSnapshotCents;
 		this.description = description;
+		this.referenceNote = referenceNote;
+		this.reversalOfId = reversalOfId;
+	}
+
+	static LcLedgerEntry marginCredit(long deliveryPartnerId, long orderId, String currency,
+			BigDecimal ratePercent, long amountCents, long balanceSnapshotCents, String description) {
+		return new LcLedgerEntry(deliveryPartnerId, orderId, LedgerEntryType.CREDIT,
+				LedgerEntryKind.MARGIN_CREDIT, currency, ratePercent, amountCents,
+				balanceSnapshotCents, description, null, null);
+	}
+
+	static LcLedgerEntry marginReversal(long deliveryPartnerId, long orderId, String currency,
+			BigDecimal ratePercent, long amountCents, long balanceSnapshotCents, String description,
+			long reversalOfId) {
+		return new LcLedgerEntry(deliveryPartnerId, orderId, LedgerEntryType.DEBIT,
+				LedgerEntryKind.MARGIN_REVERSAL, currency, ratePercent, amountCents,
+				balanceSnapshotCents, description, null, reversalOfId);
+	}
+
+	static LcLedgerEntry settlement(long deliveryPartnerId, String currency, long amountCents,
+			long balanceSnapshotCents, String referenceNote) {
+		return new LcLedgerEntry(deliveryPartnerId, null, LedgerEntryType.DEBIT,
+				LedgerEntryKind.SETTLEMENT, currency, null, amountCents, balanceSnapshotCents,
+				"LC settlement received from partner", referenceNote, null);
 	}
 
 	public Long getId() {
@@ -96,6 +132,10 @@ public class LcLedgerEntry {
 		return entryType;
 	}
 
+	public LedgerEntryKind getEntryKind() {
+		return entryKind;
+	}
+
 	public String getCurrency() {
 		return currency;
 	}
@@ -104,20 +144,28 @@ public class LcLedgerEntry {
 		return marginRatePercent;
 	}
 
-	public long getMarginAmountCents() {
-		return marginAmountCents;
+	public long getAmountCents() {
+		return amountCents;
 	}
 
 	public long getBalanceSnapshotCents() {
 		return balanceSnapshotCents;
 	}
 
-	public Instant getCreatedAt() {
-		return createdAt;
-	}
-
 	public String getDescription() {
 		return description;
+	}
+
+	public String getReferenceNote() {
+		return referenceNote;
+	}
+
+	public Long getReversalOfId() {
+		return reversalOfId;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
 	}
 
 }

@@ -16,10 +16,7 @@ export default async function AppLayout({
   return (
     <CartProvider>
       <div className="flex flex-1 flex-col">
-        <AppHeader
-          me={me}
-          isExporter={session.organizationType === "EXPORTER"}
-        />
+        <AppHeader me={me} organizationType={session.organizationType} />
         {children}
       </div>
     </CartProvider>

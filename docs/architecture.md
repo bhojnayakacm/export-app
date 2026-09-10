@@ -49,13 +49,16 @@ organization's type — never by a parallel account. New organizations start
    × finish × size) and *their* prices (price-list resolution, §6).
 2. **Order placement** — fabricator builds a cart, chooses a nearby serving
    fabricator as delivery partner (filtered by service area), submits.
-3. **Fulfilment** — the serving fabricator serves the order from hub stock; when
-   replenishing, they place an LC fulfilment order with the admin.
+3. **Fulfilment (implemented)** — the serving fabricator accepts the order
+   (IN_TRANSIT) and completes it (DELIVERED), or rejects it — which posts an
+   exact compensating MARGIN_REVERSAL to their LC ledger. Hub replenishment
+   via LC fulfilment orders with the admin is a later phase.
 4. **Import & billing** — goods are exported to the local corporate entity,
    which handles domestic invoicing; the delivery partner executes the final
    mile at their ~15% margin.
-5. **Settlement** — LC utilisation and repayments post to the partner's ledger;
-   balances are always derived from postings.
+5. **Settlement (implemented)** — offline LC payments are recorded by exporter
+   staff as SETTLEMENT debits (with an external payment reference), capped at
+   the outstanding balance; balances always derive from the posting history.
 
 ## 4. System architecture
 

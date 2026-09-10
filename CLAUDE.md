@@ -155,6 +155,34 @@ violations as build-breaking, not stylistic.
   indicative prices only — the backend re-snapshots authoritative prices at
   checkout. Orders go through the `placeOrder` server action.
 
+## Fulfilment & settlements (implemented — V5 decisions)
+
+- **Order state machine** (enforced in the `Order` entity, partner-scoped API
+  `PATCH /api/v1/partner/orders/{id}/status`):
+  PENDING_PARTNER_APPROVAL → IN_TRANSIT → DELIVERED, or
+  PENDING_PARTNER_APPROVAL → REJECTED_BY_PARTNER. Anything else is a 409.
+  Because only *pending* orders can be rejected, a margin can never be
+  reversed twice through the API.
+- **Ledger entry model refined in V5:** two orthogonal columns — `entry_type`
+  (CREDIT/DEBIT, the direction/sign) and `entry_kind` (MARGIN_CREDIT /
+  MARGIN_REVERSAL / SETTLEMENT, the semantics) — with a DB CHECK binding kind
+  to direction. `margin_amount_cents` was renamed **`amount_cents`**
+  (settlements aren't margins); `reference_note` (operator-supplied external
+  ref) is separate from the system-generated `description`.
+- **Compensating transactions:** rejecting an order posts a MARGIN_REVERSAL
+  DEBIT of exactly the original margin at the original rate, linked via
+  `reversal_of_id` — whose **UNIQUE constraint makes double-reversal
+  impossible at the database level**, independent of application logic. Same
+  advisory-lock + MANDATORY-propagation discipline as the credit.
+- **Settlements** (`POST /api/v1/admin/ledgers/{partnerId}/settle`, exporter
+  only): DEBIT capped at the outstanding balance (no accidental negative
+  ledgers; overpayment support would be a deliberate product decision).
+  Currency guard: a partner's ledger is single-currency until per-currency
+  accounts exist — posting a mismatched currency is a 409.
+- Read APIs: `GET /api/v1/partner/ledger` (own statement + balance, partner
+  only), `GET /api/v1/admin/ledgers` (all partner balances, exporter only),
+  `GET /api/v1/partner/orders` (assigned orders with buyer names).
+
 ## Backend conventions
 
 - **Modular monolith:** modules may depend on `common`, never on each other's
